@@ -1,11 +1,21 @@
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'fs';
 import { join } from 'path';
 import { normalizeKhmer } from '../src/core/normalize';
+import {
+    Trie,
+    foldKhmerLookupCodeUnit,
+    type TrieNode,
+} from '../src/dictionary/trie';
 
 const DATA_DIR = join(import.meta.dirname, '..', 'src', 'dictionary', 'data');
 const SCRIPTS_DIR = import.meta.dirname;
 const OUTPUT = join(DATA_DIR, 'khmer-words.json');
 const COMPACT_OUTPUT = join(DATA_DIR, 'khmer-words-compact.ts');
+const TRAILING_ASTERISK_KHMER_RE = /^[\u1780-\u17ff]+\*+$/;
+const PURE_KHMER_WORD_RE = /^[\u1780-\u17d3\u17dc\u17dd]+$/;
+const PRUNE_MAX_FREQ = 50;
+const PRUNE_BASE_MIN_FREQ = 20;
+const PRUNE_MIN_PIECE_LENGTH = 2;
 
 interface DictionaryEntry {
     word: string;
@@ -80,6 +90,8 @@ function normalizeAndMerge(
     const merged = new Map<string, number>();
     let normalizedChanges = 0;
     let droppedEmpty = 0;
+    let strippedAsterisks = 0;
+    let droppedInvalid = 0;
 
     for (const [rawWord, freq] of entries) {
         let normalized = normalizeKhmer(rawWord).trim();
@@ -92,6 +104,14 @@ function normalizeAndMerge(
             droppedEmpty++;
             continue;
         }
+        if (TRAILING_ASTERISK_KHMER_RE.test(normalized)) {
+            normalized = normalized.replace(/\*+$/, '');
+            strippedAsterisks++;
+        }
+        if (!PURE_KHMER_WORD_RE.test(normalized)) {
+            droppedInvalid++;
+            continue;
+        }
         if (normalized !== rawWord) {
             normalizedChanges++;
         }
@@ -99,9 +119,73 @@ function normalizeAndMerge(
     }
 
     console.log(
-        `  Normalized ${normalizedChanges} entries (dropped ${droppedEmpty} empty)`
+        `  Normalized ${normalizedChanges} entries (dropped ${droppedEmpty} empty, stripped ${strippedAsterisks} trailing asterisks, dropped ${droppedInvalid} non-Khmer/punct)`
     );
     return merged;
+}
+
+function isDecomposableIntoHigherFreq(
+    word: string,
+    ownFreq: number,
+    baseTrie: Trie
+): boolean {
+    const n = word.length;
+    const reachable = new Uint8Array(n + 1);
+    reachable[0] = 1;
+
+    for (let i = 0; i < n; i++) {
+        if (!reachable[i]) continue;
+        let node: TrieNode | undefined = baseTrie.root;
+        let prevCu = 0;
+        for (let j = i; j < n; j++) {
+            const rawCu = word.charCodeAt(j);
+            const cu = foldKhmerLookupCodeUnit(rawCu, prevCu);
+            prevCu = rawCu;
+            node = node.children.get(cu);
+            if (!node) break;
+            if (
+                node.isEndOfWord &&
+                !(i === 0 && j === n - 1) &&
+                (node.frequency ?? 0) > ownFreq
+            ) {
+                reachable[j + 1] = 1;
+            }
+        }
+    }
+
+    return reachable[n] === 1;
+}
+
+function pruneDecomposableLowFreqCompounds(
+    merged: Map<string, number>
+): Map<string, number> {
+    const baseTrie = new Trie();
+    for (const [word, freq] of merged) {
+        if (
+            freq > PRUNE_BASE_MIN_FREQ &&
+            word.length >= PRUNE_MIN_PIECE_LENGTH
+        ) {
+            baseTrie.insert(word, freq);
+        }
+    }
+
+    const kept = new Map<string, number>();
+    let pruned = 0;
+    for (const [word, freq] of merged) {
+        if (
+            freq <= PRUNE_MAX_FREQ &&
+            isDecomposableIntoHigherFreq(word, freq, baseTrie)
+        ) {
+            pruned++;
+            continue;
+        }
+        kept.set(word, freq);
+    }
+
+    console.log(
+        `  Pruned ${pruned} decomposable low-frequency compounds (freq <= ${PRUNE_MAX_FREQ}); kept ${kept.size} entries`
+    );
+    return kept;
 }
 
 function writeOutputs(merged: Map<string, number>): void {
@@ -141,7 +225,8 @@ async function main() {
         ) as DictionaryEntry[];
         console.log(`  Loaded ${existing.length} entries`);
         const merged = normalizeAndMerge(existing.map(e => [e.word, e.freq]));
-        writeOutputs(merged);
+        const pruned = pruneDecomposableLowFreqCompounds(merged);
+        writeOutputs(pruned);
         return;
     }
 
@@ -160,7 +245,8 @@ async function main() {
 
     console.log(`\nRaw unique words: ${rawMerged.size}`);
     const merged = normalizeAndMerge(rawMerged.entries());
-    writeOutputs(merged);
+    const pruned = pruneDecomposableLowFreqCompounds(merged);
+    writeOutputs(pruned);
 }
 
 main().catch(err => {

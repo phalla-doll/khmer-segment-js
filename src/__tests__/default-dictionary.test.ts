@@ -153,11 +153,15 @@ describe('segmentWords with default dictionary', () => {
         expect(dict.has('កម្ពុជា')).toBe(true);
     });
 
-    it('contains only normalized entries without invisible characters', () => {
+    it('contains only normalized pure Khmer entries without invisible characters', () => {
         const view = getFrequencyDictionaryView();
+        const isPureKhmerCodeUnit = (cu: number): boolean =>
+            (cu >= 0x1780 && cu <= 0x17d3) || cu === 0x17dc || cu === 0x17dd;
         for (const word of view.words) {
             for (let i = 0; i < word.length; i++) {
-                expect(isInvisibleCodeUnit(word.charCodeAt(i))).toBe(false);
+                const cu = word.charCodeAt(i);
+                expect(isInvisibleCodeUnit(cu)).toBe(false);
+                expect(isPureKhmerCodeUnit(cu)).toBe(true);
             }
             expect(normalizeKhmer(word)).toBe(word);
         }
@@ -170,5 +174,14 @@ describe('segmentWords with default dictionary', () => {
         expect(dict.hasPrefix?.('មន្ដ្រ')).toBe(true);
         expect(dict.hasSuffix?.('ន្ដ្រី')).toBe(true);
         expect(dict.getFrequency?.('មន្ដ្រី')).toBeGreaterThan(0);
+    });
+
+    it('matches ឱ and ឲ homoglyph variants via lookup folding', () => {
+        const dict = getDefaultDictionary();
+        expect(dict.has('ធ្វើឱ្យ')).toBe(true);
+        expect(dict.has('ឱ្យដឹង')).toBe(true);
+        expect(dict.getFrequency?.('ឱ្យ')).toBeGreaterThan(0);
+        expect(dict.hasPrefix?.('ឱ្យដឹ')).toBe(true);
+        expect(dict.hasSuffix?.('្វើឱ្យ')).toBe(true);
     });
 });

@@ -103,7 +103,7 @@ describe('large text correctness', () => {
 
         expect(result.tokens.every(t => t.value !== '\u200B')).toBe(true);
 
-        const compoundKnown = ['កែច្នៃ', 'រៀងរាល់', 'ចុងសប្តាហ៍'];
+        const compoundKnown = ['កែច្នៃ', 'រៀងរាល់', 'ចុង', 'សប្តាហ៍'];
         for (const word of compoundKnown) {
             const tok = result.tokens.find(t => t.value === word);
             expect(tok).toBeDefined();
@@ -152,7 +152,8 @@ describe('large text correctness', () => {
         const compoundKnown = [
             'រថយន្ត', // car — first occurrence had ZWS splitting the word
             'យោងតាម', // according to
-            'ការពិនិត្យ', // inspection
+            'ការ', // nominalizer
+            'ពិនិត្យ', // inspection
             'កើតហេតុ', // incident
             'គ្រោះថ្នាក់', // accident
             'ខូចខាត', // damage
@@ -161,7 +162,7 @@ describe('large text correctness', () => {
             'ធ្វើដំណើរ', // travel
             'ទៅមុខ', // forward
             'ខាងមុខ', // front
-            'រងការ', // suffer (FMM matches this before រង + ការ)
+            'រង', // suffer (pruned synthetic "រងការ" compound splits cleanly)
         ];
 
         for (const word of compoundKnown) {
