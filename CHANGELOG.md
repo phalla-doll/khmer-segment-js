@@ -7,6 +7,26 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Changed
+
+- Promoted **Viterbi** to the default dictionary-backed segmentation strategy (replacing BiMM), leading on Boundary F1 (`0.9018` vs `0.8791`), Token F1 (`0.7780` vs `0.7310`), Exact Match (`4.02%` vs `2.54%`), and OOV Boundary F1 (`0.9444` vs `0.9329`) while running faster than BiMM.
+- Synced the playground, benchmark scripts, error-analysis script, and `docs/benchmark-baseline.json` to default to `viterbi` with `viterbiBoundaryPenalty: 0`.
+- Normalized the default dictionary to canonical Unicode order and merged duplicates (`100,473` unique normalized entries; 1,077 entries normalized and 1 empty entry dropped).
+
+### Fixed
+
+- Fixed Viterbi's negative-cost bug by switching `MemoryDictionary`-backed segmentation from `-log(freq) + 10` to proper negative log-probabilities `-log(freq / totalFreq)` with default additive `viterbiBoundaryPenalty: 0` (preventing common high-frequency words from getting negative step costs and over-splitting compounds).
+- Added lookup-only `្ដ` (`U+17D2 U+178A`) → `្ត` (`U+17D2 U+178F`) homoglyph folding in the trie so spelling variants match without modifying output token text.
+- Treated `ៗ` (`U+17D7`, LEK TOO) as a separator and ASCII Latin runs as contiguous steps in Viterbi to avoid orphan-sign penalties warping nearby boundaries.
+- Updated `scripts/build-dictionary.ts` to normalize entries to a fixed point and emit the compact dictionary module alongside `khmer-words.json`.
+
+### Performance
+
+- Replaced repeated root-to-leaf trie walks and hash lookups in FMM, BMM, and Viterbi with single-pass UTF-16 code-unit `TrieNode` stepping, inline terminal frequencies, and reusable typed-array DP buffers (3.5x–7.5x faster across strategies on the 87,875-sentence benchmark: Viterbi `27.4s → 3.7s`, BiMM `19.2s → 4.3s`, BMM `13.7s → 3.0s`, FMM `10.6s → 3.1s`).
+- Built the reverse trie lazily on first suffix/BMM access so Viterbi and FMM callers skip building it.
+- Switched default dictionary loading to a compact lazily parsed UTF-8 module (`charset: 'utf8'` in `tsup.config.ts`; `dist/dictionary/index.js` `8.08 MB → 2.75 MB` raw, `704.4 KB → 560.0 KB` gzip, ESM import `170.57ms → 11.84ms`).
+- Eliminated unnecessary `[...text]` spreads, per-cluster arrays, and per-character span objects across `cluster-walker.ts`, `cluster.ts`, `normalize.ts`, `original-offsets.ts`, `group-external-tokens.ts`, and `segment.ts`.
+
 ## [0.9.0] - 2026-05-28
 
 ### Added

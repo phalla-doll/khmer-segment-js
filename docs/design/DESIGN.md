@@ -16,15 +16,14 @@ tree-shakeable, and easy to embed in browser or server code.
 ## Processing Pipeline
 
 1. Accept the caller's input text.
-2. Normalize the text unless `normalize: false` is passed.
-3. Split the normalized text into Khmer-aware grapheme clusters.
-4. Run a segmentation strategy:
-    - Forward Maximum Matching (FMM)
-    - Backward Maximum Matching (BMM)
-    - Bidirectional Maximum Matching (BiMM)
-    - Viterbi dynamic programming
-5. Group external Latin and numeric tokens into stable spans.
-6. Return `original`, `normalized`, and token metadata.
+2. Normalize the text unless `normalize: false` is passed, capturing compact UTF-16 source-span offset arrays when needed.
+3. Run a segmentation strategy:
+    - Viterbi dynamic programming (default; operates directly over the normalized string without an intermediate cluster array)
+    - Forward Maximum Matching (FMM) over Khmer-aware grapheme clusters
+    - Backward Maximum Matching (BMM) over Khmer-aware grapheme clusters
+    - Bidirectional Maximum Matching (BiMM) over Khmer-aware grapheme clusters
+4. Group external Latin and numeric tokens into stable spans.
+5. Return `original`, `normalized`, and token metadata.
 
 ## Normalization
 
@@ -63,14 +62,13 @@ The in-memory dictionary is implemented in `src/dictionary/memory-dictionary.ts`
 
 Key design choices:
 
-- a forward trie supports prefix lookup for FMM
-- a reverse trie supports suffix lookup for BMM
-- optional frequency metadata is available for callers and future strategies
+- a forward UTF-16 code-unit trie stores inline terminal frequencies and supports single-pass node-stepping lookup for FMM and Viterbi
+- a reverse trie is built lazily on first suffix/BMM access
+- lookup-only `្ដ` (`U+17D2 U+178A`) → `្ត` (`U+17D2 U+178F`) homoglyph folding matches spelling variants without mutating output token text
+- optional frequency metadata and `totalFrequency` support probability-weighted Viterbi scoring
 - `size` reports unique non-empty dictionary entries
 
-The bundled default dictionary is built from `src/dictionary/data/khmer-words.json`
-and exposed separately through `khmer-segment/dictionary` so the core package can
-stay small.
+The bundled default dictionary is normalized in `src/dictionary/data/khmer-words.json`, emitted as a compact lazily parsed string module (`src/dictionary/data/khmer-words-compact.ts`), and exposed separately through `khmer-segment/dictionary` so the core package stays small.
 
 ## Segmentation Strategies
 
@@ -94,10 +92,15 @@ heuristics:
 
 ### Viterbi
 
-Viterbi finds the lowest-cost segmentation path using dictionary frequencies,
-unknown-token penalties, and a boundary penalty. It is explicit opt-in; BiMM is
-the default strategy when a dictionary is provided because current benchmark
-results give BiMM the best aggregate Boundary F1 and Token F1.
+Viterbi finds the lowest-cost segmentation path directly over the normalized
+string using proper negative log-probabilities (`-log(freq / totalFreq)`) for
+known words, unknown-cluster penalties scaled above rare dictionary entries, and
+an optional additive `viterbiBoundaryPenalty` (default `0`). Custom plain-object
+`KhmerDictionary` implementations continue to use the legacy fallback path.
+
+Viterbi is the default strategy when a dictionary is provided because it leads
+on Boundary F1, Token F1, Exact Match, and OOV Boundary F1 while running faster
+than BiMM.
 
 ## Token Offsets
 

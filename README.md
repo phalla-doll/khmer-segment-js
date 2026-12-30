@@ -106,10 +106,10 @@ deleteBackward('ក្កក', 4); // { text: 'ក្ក', cursorIndex: 3 }
 
 ```ts
 interface SegmentOptions {
-    strategy?: 'fmm' | 'bmm' | 'bimm' | 'viterbi'; // default: "bimm"
+    strategy?: 'fmm' | 'bmm' | 'bimm' | 'viterbi'; // default: "viterbi"
     dictionary?: KhmerDictionary;
     normalize?: boolean; // default: true
-    viterbiBoundaryPenalty?: number; // default: 10.0 (Viterbi only)
+    viterbiBoundaryPenalty?: number; // default: 0 (Viterbi only)
 }
 ```
 
@@ -167,7 +167,7 @@ You can implement this interface for custom dictionary backends (remote, compres
 
 ### Default Dictionary (`khmer-segment/dictionary`)
 
-A pre-built Khmer dictionary with **101,107 words** sourced from [khmerlbdict](https://github.com/silnrsi/khmerlbdict) (MIT), the Royal Academy of Cambodia's Khmer Dictionary, and [Sovichea's Khmer Segmenter dictionary](https://github.com/Sovichea/khmer_segmenter). Includes frequency data for frequency-aware segmentation.
+A pre-built Khmer dictionary with **100,473 normalized words** sourced from [khmerlbdict](https://github.com/silnrsi/khmerlbdict) (MIT), the Royal Academy of Cambodia's Khmer Dictionary, and [Sovichea's Khmer Segmenter dictionary](https://github.com/Sovichea/khmer_segmenter). Includes frequency data for frequency-aware segmentation.
 
 ```ts
 import {
@@ -179,20 +179,20 @@ import { segmentWords } from 'khmer-segment';
 
 const dict = getDefaultDictionary();
 
-console.log(dict.size); // 101107
+console.log(dict.size); // 100473
 console.log(dict.has('កម្ពុជា')); // true
 
 const result = segmentWords('សួស្តីអ្នកទាំងអស់គ្នា', { dictionary: dict });
 
 const freqData = loadFrequencyDictionary();
-console.log(freqData.words.length); // 101107
-console.log(freqData.frequencies.get('ជា')); // 701541
+console.log(freqData.words.length); // 100473
+console.log(freqData.frequencies.get('ជា')); // 701551
 
 const freqView = getFrequencyDictionaryView();
-console.log(freqView.words.length); // 101107 (cached readonly view)
+console.log(freqView.words.length); // 100473 (cached readonly view)
 ```
 
-This is a **separate import** — the core `khmer-segment` package stays small (~11KB). The dictionary build artifact is large (roughly ~8MB per JS format), so only import the dictionary module when you need it.
+This is a **separate import** — the core `khmer-segment` package stays small (~11KB). The dictionary build artifact is roughly ~2.75 MB raw (~560 KB gzipped, ~12ms ESM import with lazy parsing), so only import the dictionary module when you need it.
 
 `loadFrequencyDictionary()` builds its return value from cached dictionary data, but each call returns fresh arrays and a fresh `Map`. You can safely extend or mutate the returned data without affecting later calls.
 
@@ -242,9 +242,9 @@ Runs both FMM and BMM, then picks the better result using heuristics: fewer unkn
 
 ### Viterbi
 
-Frequency-weighted dynamic programming segmentation. Finds the globally lowest-cost path through all possible word boundaries using `-log(frequency)` as word cost. Requires a dictionary with frequency data.
+Frequency-weighted dynamic programming segmentation (default when a dictionary is provided). Finds the globally lowest-cost path through all possible word boundaries using proper negative log-probabilities `-log(freq / totalFreq)` as word cost, plus an optional additive `viterbiBoundaryPenalty` (default `0`).
 
-Viterbi is available as an explicit opt-in strategy for frequency-aware segmentation. In the current benchmark, BiMM is the aggregate default, while Viterbi has the strongest OOV Boundary F1.
+Viterbi leads on Boundary F1, Token F1, Exact Match, and OOV Boundary F1 while running faster than BiMM thanks to single-pass code-unit trie traversal.
 
 ### Text Editing
 
@@ -452,7 +452,7 @@ const result = segmentWords('កខគ Anne 3.14');
 
 ## Dictionary Strategy
 
-The library ships a **separate optional dictionary** via `khmer-segment/dictionary` with 101,107 Khmer words. This keeps the core package small (~11KB).
+The library ships a **separate optional dictionary** via `khmer-segment/dictionary` with 100,473 normalized Khmer words. This keeps the core package small (~11KB).
 
 Options:
 
@@ -503,16 +503,16 @@ No framework-specific code in the core. Tree-shakeable with `sideEffects: false`
 
 ## Benchmark
 
-Measured on the `kh_data_10000b` dataset (87,875 sentences from [phylypo/segmentation-crf-khmer](https://github.com/phylypo/segmentation-crf-khmer)) with the default 101,107-word dictionary.
+Measured on the `kh_data_10000` dataset (87,875 sentences from [phylypo/segmentation-crf-khmer](https://github.com/phylypo/segmentation-crf-khmer)) with the default 100,473-word normalized dictionary.
 
-| Strategy | Boundary F1 | Token F1   | Exact Match | OOV Rate | OOV Boundary F1 | Relative Speed  |
-| -------- | ----------- | ---------- | ----------- | -------- | --------------- | --------------- |
-| **BiMM** | **0.8787**  | **0.7304** | **2.55%**   | 6.37%    | 0.9272          | 1.0x (baseline) |
-| FMM      | 0.8766      | 0.7277     | 2.47%       | 6.73%    | 0.9007          | 0.5x            |
-| BMM      | 0.8717      | 0.7202     | 2.31%       | 6.47%    | 0.9222          | 0.7x            |
-| Viterbi  | 0.8674      | 0.6840     | 1.56%       | 4.89%    | **0.9357**      | 1.5x            |
+| Strategy    | Boundary F1 | Token F1   | Exact Match | OOV Rate | OOV Boundary F1 | Relative Speed  |
+| ----------- | ----------- | ---------- | ----------- | -------- | --------------- | --------------- |
+| **Viterbi** | **0.9018**  | **0.7780** | **4.02%**   | 6.13%    | **0.9444**      | 1.0x (baseline) |
+| BiMM        | 0.8791      | 0.7310     | 2.54%       | 6.32%    | 0.9329          | 1.1x            |
+| FMM         | 0.8771      | 0.7284     | 2.45%       | 6.67%    | 0.9063          | 0.8x            |
+| BMM         | 0.8720      | 0.7208     | 2.30%       | 6.42%    | 0.9278          | 0.8x            |
 
-**Recommended:** omit `strategy` or use `strategy: 'bimm'` for the best current aggregate Boundary F1/Token F1. Use `strategy: 'viterbi'` explicitly for frequency-aware segmentation when OOV boundary handling matters most. See [`docs/benchmark-results.md`](https://github.com/phalla-doll/khmer-segment-js/blob/main/docs/benchmark-results.md) for full details and [`docs/benchmark-methodology.md`](https://github.com/phalla-doll/khmer-segment-js/blob/main/docs/benchmark-methodology.md) for methodology.
+**Recommended:** omit `strategy` or use `strategy: 'viterbi'` (the default) for the best Boundary F1, Token F1, Exact Match, and OOV Boundary F1. See [`docs/benchmark-results.md`](https://github.com/phalla-doll/khmer-segment-js/blob/main/docs/benchmark-results.md) for full details and [`docs/benchmark-methodology.md`](https://github.com/phalla-doll/khmer-segment-js/blob/main/docs/benchmark-methodology.md) for methodology.
 
 ---
 
@@ -684,7 +684,7 @@ Features:
 - **[Word Segmentation of Khmer Text Using Conditional Random Fields](https://medium.com/@phylypo/segmentation-of-khmer-text-using-conditional-random-fields-3a2d4d73956a)** — Phylypo Tum (2019). Comprehensive overview of Khmer segmentation approaches from dictionary-based to CRF, achieving 99.7% accuracy with Linear Chain CRF.
 - **[Khmer Word Segmentation Using Conditional Random Fields](https://www.niptict.edu.kh/khmer-word-segmentation-tool/)** — Vichea Chea, Ye Kyaw Thu, et al. (2015). The prior state-of-the-art CRF model for Khmer segmentation (98.5% accuracy, 5-tag system).
 - **[Benchmark dataset and Python notebooks](https://github.com/phylypo/segmentation-crf-khmer)** — 10K+ segmented Khmer news articles useful for evaluating segmentation quality.
-- **[khmerlbdict](https://github.com/silnrsi/khmerlbdict)** — Source of the default dictionary used by this library (MIT license). Merged with Royal Academy of Cambodia's Khmer Dictionary and Sovichea's Khmer Segmenter dictionary for a total of 101,107 words.
+- **[khmerlbdict](https://github.com/silnrsi/khmerlbdict)** — Source of the default dictionary used by this library (MIT license). Merged with Royal Academy of Cambodia's Khmer Dictionary and Sovichea's Khmer Segmenter dictionary (100,473 unique normalized words).
 
 ---
 

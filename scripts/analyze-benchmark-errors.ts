@@ -5,7 +5,7 @@ import { getDefaultDictionary } from '../src/dictionary/default-dictionary';
 
 const BENCHMARK_DIR = join(import.meta.dirname, '..', 'benchmark', 'data');
 const RESULTS_DIR = join(import.meta.dirname, '..', 'docs');
-const DEFAULT_VITERBI_BOUNDARY_PENALTY = 10;
+const DEFAULT_VITERBI_BOUNDARY_PENALTY = 0;
 const MAX_EXAMPLES_PER_CATEGORY = 5;
 const MAX_EXAMPLE_CHARS = 1200;
 const KHMER_RE = /[\u1780-\u17ff]/;
