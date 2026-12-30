@@ -17,6 +17,7 @@ import {
     KHMER_PUNCT_KHAN,
     KHMER_PUNCT_BARIYOOSAN,
     KHMER_PUNCT_CAMNUC_PII_KUUH,
+    KHMER_SIGN_LEK_TOO,
 } from './unicode';
 
 export function isKhmerCodePoint(cp: number): boolean {
@@ -68,11 +69,21 @@ export function isKhmerSentencePunctuation(cp: number): boolean {
     );
 }
 
+export function isKhmerLekToo(cp: number): boolean {
+    return cp === KHMER_SIGN_LEK_TOO;
+}
+
 export function isKhmerSentencePunctuationToken(value: string): boolean {
     return (
         value.length === 1 &&
         isKhmerSentencePunctuation(value.codePointAt(0) as number)
     );
+}
+
+export function isKnownKhmerPunctuationOrSignToken(value: string): boolean {
+    if (value.length !== 1) return false;
+    const cp = value.codePointAt(0) as number;
+    return isKhmerSentencePunctuation(cp) || isKhmerLekToo(cp);
 }
 
 export function isClusterBase(cp: number): boolean {

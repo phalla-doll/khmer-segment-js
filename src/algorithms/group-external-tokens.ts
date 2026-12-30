@@ -166,6 +166,36 @@ function splitExternalToken(token: SegmentToken): ExternalPart[] {
     return parts;
 }
 
+function isRepeatablePunctuationCodeUnit(cu: number): boolean {
+    return (
+        cu === 0x2e || // .
+        cu === 0x21 || // !
+        cu === 0x3f || // ?
+        cu === 0x2d || // -
+        cu === 0x5f || // _
+        cu === 0x7e || // ~
+        cu === 0x3d || // =
+        cu === 0x2a || // *
+        cu === 0x2013 || // –
+        cu === 0x2014 || // —
+        cu === 0x2026 // …
+    );
+}
+
+function canMergePunctuation(
+    previousValue: string,
+    nextValue: string
+): boolean {
+    if (previousValue.length === 0 || nextValue.length !== 1) return false;
+    const prevCu = previousValue.charCodeAt(previousValue.length - 1);
+    const nextCu = nextValue.charCodeAt(0);
+    if (prevCu === nextCu) return isRepeatablePunctuationCodeUnit(nextCu);
+    return (
+        (prevCu === 0x21 && nextCu === 0x3f) ||
+        (prevCu === 0x3f && nextCu === 0x21)
+    );
+}
+
 function pushPart(result: SegmentToken[], part: ExternalPart): void {
     const previous = result[result.length - 1];
     if (
@@ -178,7 +208,9 @@ function pushPart(result: SegmentToken[], part: ExternalPart): void {
             )) ||
             (part.kind === 'space' && isWhitespaceValue(previous.value)) ||
             (part.kind === 'digit' && isDigitValue(previous.value)) ||
-            (part.kind === 'punct' && isPunctuationValue(previous.value)))
+            (part.kind === 'punct' &&
+                isPunctuationValue(previous.value) &&
+                canMergePunctuation(previous.value, part.value)))
     ) {
         previous.value += part.value;
         previous.end = part.end;

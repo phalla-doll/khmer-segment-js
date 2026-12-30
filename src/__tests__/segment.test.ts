@@ -561,6 +561,75 @@ describe('segmentWords', () => {
                 isKnown: true,
             });
         });
+
+        it('marks ៗ as known and isolated across all strategies and without dictionary', () => {
+            const defaultDict = getDefaultDictionary();
+            for (const strategy of ['fmm', 'bmm', 'bimm', 'viterbi'] as const) {
+                for (const input of ['ថ្មីៗ!', 'ថ្មីៗ»', 'ថ្មីៗ(']) {
+                    const result = segmentWords(input, {
+                        dictionary: defaultDict,
+                        strategy,
+                    });
+                    const lekToo = result.tokens.find(t => t.value === 'ៗ');
+                    expect(lekToo).toBeDefined();
+                    expect(lekToo?.isKnown).toBe(true);
+                    expect(
+                        result.tokens.some(
+                            t => t.value.includes('ៗ') && t.value.length > 1
+                        )
+                    ).toBe(false);
+                }
+            }
+
+            const noDict = segmentWords('ថ្មីៗ!');
+            const noDictLekToo = noDict.tokens.find(t => t.value === 'ៗ');
+            expect(noDictLekToo).toBeDefined();
+            expect(noDictLekToo?.isKnown).toBe(true);
+        });
+
+        it('separates distinct punctuation while grouping repeats and interrobang pairs', () => {
+            const defaultDict = getDefaultDictionary();
+            const result = segmentWords('សួស្តី!», តើអ្នកសុខសប្បាយទេ?)', {
+                dictionary: defaultDict,
+            });
+            expect(result.tokens.map(t => t.value)).toEqual([
+                'សួស្តី',
+                '!',
+                '»',
+                ',',
+                ' ',
+                'តើ',
+                'អ្នក',
+                'សុខសប្បាយ',
+                'ទេ',
+                '?',
+                ')',
+            ]);
+
+            const runs = segmentWords('Anne...!!?!---', {
+                dictionary: defaultDict,
+            });
+            expect(runs.tokens.map(t => t.value)).toEqual([
+                'Anne',
+                '...',
+                '!!?!',
+                '---',
+            ]);
+
+            const delimiters = segmentWords('((កំពង់ចាម)) ""', {
+                dictionary: defaultDict,
+            });
+            expect(delimiters.tokens.map(t => t.value)).toEqual([
+                '(',
+                '(',
+                'កំពង់ចាម',
+                ')',
+                ')',
+                ' ',
+                '"',
+                '"',
+            ]);
+        });
     });
 
     describe('BMM strategy', () => {
@@ -1073,6 +1142,30 @@ describe('segmentWords', () => {
                     value: text,
                     isKnown: true,
                 });
+            }
+        });
+
+        it('preserves original ឱ/ឲ spelling when matching via lookup folding', () => {
+            for (const text of ['ធ្វើឱ្យ', 'ធ្វើឲ្យ', 'ឱ្យដឹង', 'ឲ្យដឹង']) {
+                for (const strategy of [
+                    'fmm',
+                    'bmm',
+                    'bimm',
+                    'viterbi',
+                ] as const) {
+                    const result = segmentWords(text, {
+                        dictionary: dict,
+                        strategy,
+                    });
+                    expect(result.tokens.map(t => t.value).join('')).toBe(text);
+                    if (strategy === 'fmm' || strategy === 'bmm') {
+                        expect(result.tokens).toHaveLength(1);
+                        expect(result.tokens[0]).toMatchObject({
+                            value: text,
+                            isKnown: true,
+                        });
+                    }
+                }
             }
         });
 

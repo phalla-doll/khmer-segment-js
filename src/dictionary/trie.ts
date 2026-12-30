@@ -1,6 +1,8 @@
 const KHMER_COENG_CU = 0x17d2;
 const KHMER_DA_CU = 0x178a;
 const KHMER_TA_CU = 0x178f;
+const KHMER_QOO_TYPE_ONE_CU = 0x17b1;
+const KHMER_QOO_TYPE_TWO_CU = 0x17b2;
 
 export class TrieNode {
     children: Map<number, TrieNode> = new Map();
@@ -9,7 +11,13 @@ export class TrieNode {
 }
 
 export function foldKhmerLookupCodeUnit(cu: number, prevCu: number): number {
-    return cu === KHMER_DA_CU && prevCu === KHMER_COENG_CU ? KHMER_TA_CU : cu;
+    if (cu === KHMER_DA_CU && prevCu === KHMER_COENG_CU) {
+        return KHMER_TA_CU;
+    }
+    if (cu === KHMER_QOO_TYPE_TWO_CU) {
+        return KHMER_QOO_TYPE_ONE_CU;
+    }
+    return cu;
 }
 
 export class Trie {

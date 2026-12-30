@@ -1,10 +1,12 @@
 import type { KhmerDictionary, SegmentToken } from '../types/public';
 import {
     isKhmerSentencePunctuation,
+    isKhmerLekToo,
     isDigit,
     isConsonant,
     isClusterBase,
 } from '../constants/char-categories';
+import { KHMER_SIGN_LEK_TOO } from '../constants/unicode';
 import { walkClusterEndIndex } from '../core/cluster-walker';
 import {
     foldKhmerLookupCodeUnit,
@@ -17,7 +19,6 @@ const UNKNOWN_COST = 20.0;
 const SINGLE_CONSONANT_PENALTY = 10.0;
 const ORPHAN_SIGN_PENALTY = 50.0;
 const DEFAULT_LEGACY_BOUNDARY_PENALTY = 10.0;
-const KHMER_LEK_TOO = 0x17d7;
 const MAX_REUSABLE_LEN = 16384;
 
 let dpBuf: Float64Array | null = null;
@@ -73,7 +74,7 @@ function isSeparator(cp: number): boolean {
         cp === 0x17d4 ||
         cp === 0x17d5 ||
         cp === 0x17d6 ||
-        cp === KHMER_LEK_TOO
+        cp === KHMER_SIGN_LEK_TOO
     );
 }
 
@@ -199,7 +200,8 @@ export function viterbiSegmentText(
             if (cost < dp[i + 1]) {
                 dp[i + 1] = cost;
                 from[i + 1] = i;
-                fromKnown[i + 1] = isKhmerSentencePunctuation(cp) ? 1 : 0;
+                fromKnown[i + 1] =
+                    isKhmerSentencePunctuation(cp) || isKhmerLekToo(cp) ? 1 : 0;
             }
             continue;
         }

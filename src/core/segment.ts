@@ -10,7 +10,7 @@ import { bmmSegment } from '../algorithms/bmm';
 import { bimmSegment } from '../algorithms/bimm';
 import { viterbiSegmentText } from '../algorithms/viterbi';
 import { groupExternalTokens } from '../algorithms/group-external-tokens';
-import { isKhmerSentencePunctuationToken } from '../constants/char-categories';
+import { isKnownKhmerPunctuationOrSignToken } from '../constants/char-categories';
 import {
     addOriginalOffsets,
     normalizeKhmerWithSourceMap,
@@ -148,7 +148,7 @@ export function segmentWords(
     }
 
     tokens = groupExternalTokens(tokens);
-    markKhmerSentencePunctuationKnown(tokens);
+    markKnownKhmerPunctuationAndSigns(tokens);
     tokens = addOriginalOffsets(
         tokens,
         text,
@@ -164,10 +164,10 @@ export function segmentWords(
     };
 }
 
-function markKhmerSentencePunctuationKnown(tokens: SegmentToken[]): void {
+function markKnownKhmerPunctuationAndSigns(tokens: SegmentToken[]): void {
     for (let i = 0; i < tokens.length; i++) {
         const token = tokens[i];
-        if (!token.isKnown && isKhmerSentencePunctuationToken(token.value)) {
+        if (!token.isKnown && isKnownKhmerPunctuationOrSignToken(token.value)) {
             token.isKnown = true;
         }
     }

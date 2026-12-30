@@ -17,6 +17,7 @@ export const SIGN_END = 0x17d3;
 export const KHMER_PUNCT_KHAN = 0x17d4;
 export const KHMER_PUNCT_BARIYOOSAN = 0x17d5;
 export const KHMER_PUNCT_CAMNUC_PII_KUUH = 0x17d6;
+export const KHMER_SIGN_LEK_TOO = 0x17d7;
 
 export const KHMER_COENG = 0x17d2;
 
