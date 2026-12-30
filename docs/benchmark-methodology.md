@@ -31,6 +31,8 @@ This document describes the evaluation methodology used to measure Khmer word se
 
 ### Secondary Metrics
 
+- **Norm-aligned Boundary F1**: Evaluates boundaries on sentences where normalizing each gold token individually matches `result.normalized`, isolating segmentation accuracy from normalization length-change offset drift
+- **Khmer-only Boundary F1**: Evaluates internal Khmer-to-Khmer boundaries on those norm-aligned sentences (excluding end-of-sentence), isolating Khmer segmentation from benchmark Latin space-stripping
 - **Token-level Precision/Recall/F1**: Compares predicted tokens against gold tokens (order-independent bag-of-words comparison)
 - **Exact-sentence-match rate**: Percentage of sentences where all predicted tokens exactly match gold tokens
 - **OOV token rate**: Fraction of predicted tokens not found in the dictionary

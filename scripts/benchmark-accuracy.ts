@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'fs';
 import { basename, join } from 'path';
 import { segmentWords } from '../src/core/segment';
+import { normalizeKhmer } from '../src/core/normalize';
 import { getDefaultDictionary } from '../src/dictionary/default-dictionary';
 
 const BENCHMARK_DIR = join(import.meta.dirname, '..', 'benchmark', 'data');
@@ -18,6 +19,8 @@ interface BenchmarkResult {
     strategy: string;
     sentences: number;
     boundaryMetrics: BoundaryMetrics;
+    normAlignedBoundaryMetrics: BoundaryMetrics;
+    khmerBoundaryMetrics: BoundaryMetrics;
     tokenMetrics: BoundaryMetrics;
     exactMatchRate: number;
     oovRate: number;
@@ -104,6 +107,12 @@ function runBenchmark(
     let totalBoundaryTP = 0;
     let totalBoundaryFP = 0;
     let totalBoundaryFN = 0;
+    let totalNormBoundaryTP = 0;
+    let totalNormBoundaryFP = 0;
+    let totalNormBoundaryFN = 0;
+    let totalKhmerBoundaryTP = 0;
+    let totalKhmerBoundaryFP = 0;
+    let totalKhmerBoundaryFN = 0;
     let totalTokenTP = 0;
     let totalTokenFP = 0;
     let totalTokenFN = 0;
@@ -138,6 +147,44 @@ function runBenchmark(
         totalBoundaryTP += tp;
         totalBoundaryFP += predictedBoundaries.size - tp;
         totalBoundaryFN += goldBoundaries.size - tp;
+
+        const goldNorm = goldWords
+            .map(w => normalizeKhmer(w))
+            .filter(w => w.length > 0);
+        if (goldNorm.join('') === result.normalized) {
+            const goldNormBoundaries = extractBoundaries(goldNorm);
+            let normTp = 0;
+            for (const b of predictedBoundaries) {
+                if (goldNormBoundaries.has(b)) normTp++;
+            }
+            totalNormBoundaryTP += normTp;
+            totalNormBoundaryFP += predictedBoundaries.size - normTp;
+            totalNormBoundaryFN += goldNormBoundaries.size - normTp;
+
+            const normText = result.normalized;
+            const normLen = normText.length;
+            const allBoundaries = new Set([
+                ...predictedBoundaries,
+                ...goldNormBoundaries,
+            ]);
+            for (const b of allBoundaries) {
+                if (b === normLen) continue;
+                const leftCu = normText.charCodeAt(b - 1);
+                const rightCu = normText.charCodeAt(b);
+                if (
+                    leftCu >= 0x1780 &&
+                    leftCu <= 0x17df &&
+                    rightCu >= 0x1780 &&
+                    rightCu <= 0x17df
+                ) {
+                    const inPred = predictedBoundaries.has(b);
+                    const inGold = goldNormBoundaries.has(b);
+                    if (inPred && inGold) totalKhmerBoundaryTP++;
+                    else if (inPred) totalKhmerBoundaryFP++;
+                    else if (inGold) totalKhmerBoundaryFN++;
+                }
+            }
+        }
 
         let tokenTP = 0;
         const goldCount = new Map<string, number>();
@@ -211,6 +258,36 @@ function runBenchmark(
             ? (2 * boundaryP * boundaryR) / (boundaryP + boundaryR)
             : 0;
 
+    const normBoundaryP =
+        totalNormBoundaryTP + totalNormBoundaryFP > 0
+            ? totalNormBoundaryTP / (totalNormBoundaryTP + totalNormBoundaryFP)
+            : 0;
+    const normBoundaryR =
+        totalNormBoundaryTP + totalNormBoundaryFN > 0
+            ? totalNormBoundaryTP / (totalNormBoundaryTP + totalNormBoundaryFN)
+            : 0;
+    const normBoundaryF1 =
+        normBoundaryP + normBoundaryR > 0
+            ? (2 * normBoundaryP * normBoundaryR) /
+              (normBoundaryP + normBoundaryR)
+            : 0;
+
+    const khmerBoundaryP =
+        totalKhmerBoundaryTP + totalKhmerBoundaryFP > 0
+            ? totalKhmerBoundaryTP /
+              (totalKhmerBoundaryTP + totalKhmerBoundaryFP)
+            : 0;
+    const khmerBoundaryR =
+        totalKhmerBoundaryTP + totalKhmerBoundaryFN > 0
+            ? totalKhmerBoundaryTP /
+              (totalKhmerBoundaryTP + totalKhmerBoundaryFN)
+            : 0;
+    const khmerBoundaryF1 =
+        khmerBoundaryP + khmerBoundaryR > 0
+            ? (2 * khmerBoundaryP * khmerBoundaryR) /
+              (khmerBoundaryP + khmerBoundaryR)
+            : 0;
+
     const tokenP =
         totalTokenTP + totalTokenFP > 0
             ? totalTokenTP / (totalTokenTP + totalTokenFP)
@@ -239,6 +316,16 @@ function runBenchmark(
             precision: boundaryP,
             recall: boundaryR,
             f1: boundaryF1,
+        },
+        normAlignedBoundaryMetrics: {
+            precision: normBoundaryP,
+            recall: normBoundaryR,
+            f1: normBoundaryF1,
+        },
+        khmerBoundaryMetrics: {
+            precision: khmerBoundaryP,
+            recall: khmerBoundaryR,
+            f1: khmerBoundaryF1,
         },
         tokenMetrics: {
             precision: tokenP,
@@ -293,14 +380,14 @@ function formatResults(
     lines.push('## Summary');
     lines.push('');
     lines.push(
-        '| Strategy | Boundary P | Boundary R | Boundary F1 | Token P | Token R | Token F1 | Exact Match | OOV Rate | OOV Boundary F1 | Time (ms) |'
+        '| Strategy | Boundary P | Boundary R | Boundary F1 | Norm Boundary F1 | Khmer Boundary F1 | Token P | Token R | Token F1 | Exact Match | OOV Rate | OOV Boundary F1 | Time (ms) |'
     );
     lines.push(
-        '|----------|-----------|------------|-------------|---------|---------|----------|-------------|----------|-----------------|-----------|'
+        '|----------|-----------|------------|-------------|------------------|-------------------|---------|---------|----------|-------------|----------|-----------------|-----------|'
     );
     for (const r of results) {
         lines.push(
-            `| ${r.strategy} | ${r.boundaryMetrics.precision.toFixed(4)} | ${r.boundaryMetrics.recall.toFixed(4)} | ${r.boundaryMetrics.f1.toFixed(4)} | ${r.tokenMetrics.precision.toFixed(4)} | ${r.tokenMetrics.recall.toFixed(4)} | ${r.tokenMetrics.f1.toFixed(4)} | ${r.exactMatchRate.toFixed(4)} | ${r.oovRate.toFixed(4)} | ${r.oovBoundaryF1.toFixed(4)} | ${r.elapsedMs} |`
+            `| ${r.strategy} | ${r.boundaryMetrics.precision.toFixed(4)} | ${r.boundaryMetrics.recall.toFixed(4)} | ${r.boundaryMetrics.f1.toFixed(4)} | ${r.normAlignedBoundaryMetrics.f1.toFixed(4)} | ${r.khmerBoundaryMetrics.f1.toFixed(4)} | ${r.tokenMetrics.precision.toFixed(4)} | ${r.tokenMetrics.recall.toFixed(4)} | ${r.tokenMetrics.f1.toFixed(4)} | ${r.exactMatchRate.toFixed(4)} | ${r.oovRate.toFixed(4)} | ${r.oovBoundaryF1.toFixed(4)} | ${r.elapsedMs} |`
         );
     }
     lines.push('');
@@ -384,6 +471,8 @@ async function main() {
         results.push(result);
         console.log(
             `  Boundary F1: ${result.boundaryMetrics.f1.toFixed(4)}, ` +
+                `Norm F1: ${result.normAlignedBoundaryMetrics.f1.toFixed(4)}, ` +
+                `Khmer F1: ${result.khmerBoundaryMetrics.f1.toFixed(4)}, ` +
                 `Token F1: ${result.tokenMetrics.f1.toFixed(4)}, ` +
                 `Exact Match: ${result.exactMatchRate.toFixed(4)}, ` +
                 `Time: ${result.elapsedMs}ms`
@@ -416,6 +505,8 @@ async function main() {
                 results: results.map(r => ({
                     strategy: r.strategy,
                     boundaryMetrics: r.boundaryMetrics,
+                    normAlignedBoundaryMetrics: r.normAlignedBoundaryMetrics,
+                    khmerBoundaryMetrics: r.khmerBoundaryMetrics,
                     tokenMetrics: r.tokenMetrics,
                     exactMatchRate: r.exactMatchRate,
                     oovRate: r.oovRate,
