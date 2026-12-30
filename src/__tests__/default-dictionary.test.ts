@@ -7,6 +7,8 @@ import {
 import { segmentWords } from '../core/segment';
 import { createDictionary } from '../dictionary/create-dictionary';
 
+import { isInvisibleCodeUnit, normalizeKhmer } from '../core/normalize';
+
 describe('getDefaultDictionary', () => {
     it('returns a valid dictionary', () => {
         const dict = getDefaultDictionary();
@@ -149,5 +151,24 @@ describe('segmentWords with default dictionary', () => {
         );
         expect(dict.has('ពិសេសណាស់')).toBe(true);
         expect(dict.has('កម្ពុជា')).toBe(true);
+    });
+
+    it('contains only normalized entries without invisible characters', () => {
+        const view = getFrequencyDictionaryView();
+        for (const word of view.words) {
+            for (let i = 0; i < word.length; i++) {
+                expect(isInvisibleCodeUnit(word.charCodeAt(i))).toBe(false);
+            }
+            expect(normalizeKhmer(word)).toBe(word);
+        }
+    });
+
+    it('matches coeng-da and coeng-ta homoglyph variants via lookup folding', () => {
+        const dict = getDefaultDictionary();
+        expect(dict.has('មន្ត្រី')).toBe(true);
+        expect(dict.has('មន្ដ្រី')).toBe(true);
+        expect(dict.hasPrefix?.('មន្ដ្រ')).toBe(true);
+        expect(dict.hasSuffix?.('ន្ដ្រី')).toBe(true);
+        expect(dict.getFrequency?.('មន្ដ្រី')).toBeGreaterThan(0);
     });
 });

@@ -1,5 +1,5 @@
 import type { SegmentToken } from '../types/public';
-import { splitClusters } from '../core/cluster';
+import { walkClusterEndIndex } from '../core/cluster-walker';
 import { isDigit, isKhmerCodePoint } from '../constants/char-categories';
 
 type ExternalKind = 'digit' | 'khmer' | 'latin' | 'space' | 'punct';
@@ -17,7 +17,19 @@ function isAsciiLatin(cp: number): boolean {
 }
 
 function isWhitespace(cp: number): boolean {
-    return /\s/u.test(String.fromCodePoint(cp));
+    return (
+        cp === 0x20 ||
+        (cp >= 0x09 && cp <= 0x0d) ||
+        cp === 0xa0 ||
+        cp === 0x1680 ||
+        (cp >= 0x2000 && cp <= 0x200a) ||
+        cp === 0x2028 ||
+        cp === 0x2029 ||
+        cp === 0x202f ||
+        cp === 0x205f ||
+        cp === 0x3000 ||
+        cp === 0xfeff
+    );
 }
 
 function isNumberSeparator(value: string): boolean {
@@ -25,49 +37,66 @@ function isNumberSeparator(value: string): boolean {
 }
 
 function isDigitValue(value: string): boolean {
-    return value.length > 0 && [...value].every(char => isDigit(cp(char)));
+    const len = value.length;
+    if (len === 0) return false;
+    for (let i = 0; i < len; i++) {
+        if (!isDigit(value.charCodeAt(i))) return false;
+    }
+    return true;
+}
+
+function isWhitespaceValue(value: string): boolean {
+    const len = value.length;
+    if (len === 0) return false;
+    for (let i = 0; i < len; i++) {
+        if (!isWhitespace(value.charCodeAt(i))) return false;
+    }
+    return true;
 }
 
 function isPunctuationValue(value: string): boolean {
-    return (
-        value.length > 0 &&
-        [...value].every(char => {
-            const codePoint = cp(char);
-            return (
-                !isDigit(codePoint) &&
-                !isAsciiLatin(codePoint) &&
-                !isWhitespace(codePoint) &&
-                !isKhmerCodePoint(codePoint)
-            );
-        })
-    );
-}
-
-function cp(value: string): number {
-    return value.codePointAt(0) as number;
+    const len = value.length;
+    if (len === 0) return false;
+    for (let i = 0; i < len; i++) {
+        const cu = value.charCodeAt(i);
+        if (
+            isDigit(cu) ||
+            isAsciiLatin(cu) ||
+            isWhitespace(cu) ||
+            isKhmerCodePoint(cu)
+        ) {
+            return false;
+        }
+        if (cu >= 0xd800 && cu <= 0xdbff && i + 1 < len) {
+            i++;
+        }
+    }
+    return true;
 }
 
 function containsKhmerNonDigit(value: string): boolean {
-    return [...value].some(char => {
-        const codePoint = cp(char);
-        return isKhmerCodePoint(codePoint) && !isDigit(codePoint);
-    });
+    for (let i = 0; i < value.length; i++) {
+        const cu = value.charCodeAt(i);
+        if (isKhmerCodePoint(cu) && !isDigit(cu)) return true;
+    }
+    return false;
 }
 
 function containsLatinOrDigit(value: string): boolean {
-    return [...value].some(char => {
-        const codePoint = cp(char);
-        return isAsciiLatin(codePoint) || isDigit(codePoint);
-    });
+    for (let i = 0; i < value.length; i++) {
+        const cu = value.charCodeAt(i);
+        if (isAsciiLatin(cu) || isDigit(cu)) return true;
+    }
+    return false;
 }
 
 function canMergeNumberSeparator(
-    current: ExternalPart,
+    currentKind: ExternalKind,
     separator: ExternalPart,
     next: ExternalPart | undefined
 ): boolean {
     return (
-        current.kind === 'digit' &&
+        currentKind === 'digit' &&
         separator.kind === 'punct' &&
         isNumberSeparator(separator.value) &&
         next?.kind === 'digit'
@@ -75,13 +104,18 @@ function canMergeNumberSeparator(
 }
 
 function splitExternalToken(token: SegmentToken): ExternalPart[] {
+    const text = token.value;
+    const len = text.length;
     const parts: ExternalPart[] = [];
     let offset = token.start;
+    let i = 0;
 
-    for (const cluster of splitClusters(token.value)) {
-        const codePoint = cp(cluster);
+    while (i < len) {
+        const clusterEnd = walkClusterEndIndex(text, i);
+        const cluster = text.slice(i, clusterEnd);
+        const codePoint = text.charCodeAt(i);
         const start = offset;
-        const end = start + cluster.length;
+        const end = start + (clusterEnd - i);
         offset = end;
 
         if (isDigit(codePoint)) {
@@ -125,6 +159,8 @@ function splitExternalToken(token: SegmentToken): ExternalPart[] {
                 isKnown: false,
             });
         }
+
+        i = clusterEnd;
     }
 
     return parts;
@@ -132,15 +168,15 @@ function splitExternalToken(token: SegmentToken): ExternalPart[] {
 
 function pushPart(result: SegmentToken[], part: ExternalPart): void {
     const previous = result[result.length - 1];
-    const previousLastChar = previous?.value[previous.value.length - 1];
     if (
         previous &&
         previous.end === part.start &&
         previous.isKnown === part.isKnown &&
         ((part.kind === 'latin' &&
-            previousLastChar !== undefined &&
-            isAsciiLatin(cp(previousLastChar))) ||
-            (part.kind === 'space' && /^\s+$/u.test(previous.value)) ||
+            isAsciiLatin(
+                previous.value.charCodeAt(previous.value.length - 1)
+            )) ||
+            (part.kind === 'space' && isWhitespaceValue(previous.value)) ||
             (part.kind === 'digit' && isDigitValue(previous.value)) ||
             (part.kind === 'punct' && isPunctuationValue(previous.value)))
     ) {
@@ -178,13 +214,7 @@ function mergeExternalParts(parts: ExternalPart[]): SegmentToken[] {
                     value += current.value;
                     end = current.end;
                     i++;
-                } else if (
-                    canMergeNumberSeparator(
-                        { ...part, value, end },
-                        current,
-                        next
-                    )
-                ) {
+                } else if (canMergeNumberSeparator('digit', current, next)) {
                     value += current.value + next.value;
                     end = next.end;
                     i += 2;
@@ -212,11 +242,15 @@ export function groupExternalTokens(tokens: SegmentToken[]): SegmentToken[] {
 
     function flushExternalParts(): void {
         if (pendingExternalParts.length === 0) return;
-        result.push(...mergeExternalParts(pendingExternalParts));
+        const merged = mergeExternalParts(pendingExternalParts);
+        for (let i = 0; i < merged.length; i++) {
+            result.push(merged[i]);
+        }
         pendingExternalParts = [];
     }
 
-    for (const token of tokens) {
+    for (let i = 0; i < tokens.length; i++) {
+        const token = tokens[i];
         if (
             containsKhmerNonDigit(token.value) &&
             (token.isKnown || !containsLatinOrDigit(token.value))
@@ -224,7 +258,10 @@ export function groupExternalTokens(tokens: SegmentToken[]): SegmentToken[] {
             flushExternalParts();
             result.push(token);
         } else {
-            pendingExternalParts.push(...splitExternalToken(token));
+            const parts = splitExternalToken(token);
+            for (let j = 0; j < parts.length; j++) {
+                pendingExternalParts.push(parts[j]);
+            }
         }
     }
 

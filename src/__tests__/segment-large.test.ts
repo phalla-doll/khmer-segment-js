@@ -103,7 +103,7 @@ describe('large text correctness', () => {
 
         expect(result.tokens.every(t => t.value !== '\u200B')).toBe(true);
 
-        const compoundKnown = ['កែច្នៃ', 'រៀងរាល់', 'សប្តាហ៍'];
+        const compoundKnown = ['កែច្នៃ', 'រៀងរាល់', 'ចុងសប្តាហ៍'];
         for (const word of compoundKnown) {
             const tok = result.tokens.find(t => t.value === word);
             expect(tok).toBeDefined();

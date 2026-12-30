@@ -1,15 +1,15 @@
-import { walkClusterEnd } from './cluster-walker';
+import { walkClusterEndIndex } from './cluster-walker';
 
 export function splitClusters(text: string): string[] {
     if (!text) return [];
 
-    const chars = [...text];
+    const len = text.length;
     const clusters: string[] = [];
     let i = 0;
 
-    while (i < chars.length) {
-        const end = walkClusterEnd(chars, i);
-        clusters.push(chars.slice(i, end).join(''));
+    while (i < len) {
+        const end = walkClusterEndIndex(text, i);
+        clusters.push(text.slice(i, end));
         i = end;
     }
 
@@ -19,13 +19,13 @@ export function splitClusters(text: string): string[] {
 export function countClusters(text: string): number {
     if (!text) return 0;
 
-    const chars = [...text];
+    const len = text.length;
     let i = 0;
     let count = 0;
 
-    while (i < chars.length) {
+    while (i < len) {
         count++;
-        i = walkClusterEnd(chars, i);
+        i = walkClusterEndIndex(text, i);
     }
 
     return count;
@@ -34,13 +34,16 @@ export function countClusters(text: string): number {
 export function getClusterBoundaries(
     text: string
 ): Array<{ start: number; end: number }> {
-    const clusters = splitClusters(text);
-    const boundaries: Array<{ start: number; end: number }> = [];
-    let offset = 0;
+    if (!text) return [];
 
-    for (const cluster of clusters) {
-        boundaries.push({ start: offset, end: offset + cluster.length });
-        offset += cluster.length;
+    const len = text.length;
+    const boundaries: Array<{ start: number; end: number }> = [];
+    let i = 0;
+
+    while (i < len) {
+        const end = walkClusterEndIndex(text, i);
+        boundaries.push({ start: i, end });
+        i = end;
     }
 
     return boundaries;

@@ -12,12 +12,17 @@ export interface SegmentToken {
 }
 
 export interface SegmentOptions {
+    /**
+     * Segmentation strategy when a dictionary is provided.
+     * @default 'viterbi'
+     */
     strategy?: 'fmm' | 'bmm' | 'bimm' | 'viterbi';
     dictionary?: KhmerDictionary;
     normalize?: boolean;
     /**
      * Optional additive transition penalty used by Viterbi to discourage
      * excessive splitting. Ignored by non-Viterbi strategies.
+     * Defaults to `0` for `MemoryDictionary` and the default dictionary.
      */
     viterbiBoundaryPenalty?: number;
 }

@@ -1,35 +1,40 @@
 import type { KhmerDictionary } from '../types/public';
 import { Trie } from './trie';
 
-function reverseString(value: string): string {
-    return [...value].reverse().join('');
-}
-
 export class MemoryDictionary implements KhmerDictionary {
-    private trie: Trie;
-    private reverseTrie: Trie;
-    private freqMap: ReadonlyMap<string, number>;
+    private readonly trie: Trie;
+    private reverseTrie: Trie | null = null;
+    private readonly words: string[];
+    private readonly freqMap: ReadonlyMap<string, number>;
+    private readonly totalFrequency: number;
     readonly size: number;
 
     constructor(words: string[], frequencies?: ReadonlyMap<string, number>) {
         this.trie = new Trie();
-        this.reverseTrie = new Trie();
         this.freqMap = frequencies ?? new Map();
         const uniqueWords = new Set<string>();
 
-        for (const word of words) {
+        for (let i = 0; i < words.length; i++) {
+            const word = words[i];
             if (word.length > 0) {
                 uniqueWords.add(word);
             }
         }
 
+        const deduped: string[] = [];
+        let totalFreq = 0;
         for (const word of uniqueWords) {
-            if (word.length > 0) {
-                this.trie.insert(word);
-                this.reverseTrie.insert(reverseString(word));
+            const freq = this.freqMap.get(word);
+            if (freq !== undefined && freq > 0) {
+                totalFreq += freq;
             }
+            this.trie.insert(word, freq);
+            deduped.push(word);
         }
-        this.size = uniqueWords.size;
+
+        this.words = deduped;
+        this.totalFrequency = totalFreq;
+        this.size = deduped.length;
     }
 
     has(word: string): boolean {
@@ -41,14 +46,35 @@ export class MemoryDictionary implements KhmerDictionary {
     }
 
     hasSuffix(value: string): boolean {
-        return this.reverseTrie.hasPrefix(reverseString(value));
+        return this.getReverseTrie().hasPrefixReversedOf(value);
     }
 
     hasReversedPrefix(value: string): boolean {
-        return this.reverseTrie.hasPrefix(value);
+        return this.getReverseTrie().hasPrefixOfReversedString(value);
     }
 
     getFrequency(word: string): number | undefined {
-        return this.freqMap.get(word);
+        const exact = this.freqMap.get(word);
+        if (exact !== undefined) return exact;
+        return this.trie.getFrequency(word);
+    }
+
+    getTrie(): Trie {
+        return this.trie;
+    }
+
+    getReverseTrie(): Trie {
+        if (!this.reverseTrie) {
+            const reverseTrie = new Trie();
+            for (let i = 0; i < this.words.length; i++) {
+                reverseTrie.insertReversed(this.words[i]);
+            }
+            this.reverseTrie = reverseTrie;
+        }
+        return this.reverseTrie;
+    }
+
+    getTotalFrequency(): number {
+        return this.totalFrequency;
     }
 }

@@ -181,6 +181,20 @@ describe('normalizeKhmerCluster edge cases', () => {
         expect(normalizeKhmerCluster(split)).toBe(canonical);
     });
 
+    it('fixes composite vowels split by a coeng pair in a single pass', () => {
+        const splitOe = '\u1780\u17C1\u17D2\u1780\u17B8';
+        const canonicalOe = '\u1780\u17D2\u1780\u17BE';
+        const onceOe = normalizeKhmerCluster(splitOe);
+        expect(onceOe).toBe(canonicalOe);
+        expect(normalizeKhmerCluster(onceOe)).toBe(canonicalOe);
+
+        const splitOo = '\u1780\u17C1\u17D2\u1780\u17B6';
+        const canonicalOo = '\u1780\u17D2\u1780\u17C4';
+        const onceOo = normalizeKhmerCluster(splitOo);
+        expect(onceOo).toBe(canonicalOo);
+        expect(normalizeKhmerCluster(onceOo)).toBe(canonicalOo);
+    });
+
     it('places ROBAT (U+17CC) after coeng pairs but before shift signs', () => {
         const ka = '\u1780';
         const coeng = '\u17D2';

@@ -8,7 +8,7 @@ import { splitClusters } from './cluster';
 import { fmmSegment } from '../algorithms/fmm';
 import { bmmSegment } from '../algorithms/bmm';
 import { bimmSegment } from '../algorithms/bimm';
-import { viterbiSegment } from '../algorithms/viterbi';
+import { viterbiSegmentText } from '../algorithms/viterbi';
 import { groupExternalTokens } from '../algorithms/group-external-tokens';
 import { isKhmerSentencePunctuationToken } from '../constants/char-categories';
 import {
@@ -113,29 +113,31 @@ export function segmentWords(
         ? normalizeKhmerWithSourceMap(text)
         : undefined;
     const normalized = sourceMap?.normalized ?? text;
-    const clusters = splitClusters(normalized);
     const dictionary = options?.dictionary;
 
     let tokens: SegmentToken[];
     if (dictionary) {
-        const strategy = options?.strategy ?? 'bimm';
-        switch (strategy) {
-            case 'fmm':
-                tokens = fmmSegment(clusters, dictionary);
-                break;
-            case 'bmm':
-                tokens = bmmSegment(clusters, dictionary);
-                break;
-            case 'bimm':
-                tokens = bimmSegment(clusters, dictionary);
-                break;
-            case 'viterbi':
-                tokens = viterbiSegment(clusters, dictionary, {
-                    boundaryPenalty: options?.viterbiBoundaryPenalty,
-                });
-                break;
+        const strategy = options?.strategy ?? 'viterbi';
+        if (strategy === 'viterbi') {
+            tokens = viterbiSegmentText(normalized, dictionary, {
+                boundaryPenalty: options?.viterbiBoundaryPenalty,
+            });
+        } else {
+            const clusters = splitClusters(normalized);
+            switch (strategy) {
+                case 'fmm':
+                    tokens = fmmSegment(clusters, dictionary);
+                    break;
+                case 'bmm':
+                    tokens = bmmSegment(clusters, dictionary);
+                    break;
+                case 'bimm':
+                    tokens = bimmSegment(clusters, dictionary);
+                    break;
+            }
         }
     } else {
+        const clusters = splitClusters(normalized);
         let offset = 0;
         tokens = clusters.map(cluster => {
             const start = offset;
@@ -146,7 +148,7 @@ export function segmentWords(
     }
 
     tokens = groupExternalTokens(tokens);
-    tokens = markKhmerSentencePunctuationKnown(tokens);
+    markKhmerSentencePunctuationKnown(tokens);
     tokens = addOriginalOffsets(
         tokens,
         text,
@@ -162,12 +164,11 @@ export function segmentWords(
     };
 }
 
-function markKhmerSentencePunctuationKnown(
-    tokens: SegmentToken[]
-): SegmentToken[] {
-    return tokens.map(token =>
-        isKhmerSentencePunctuationToken(token.value)
-            ? { ...token, isKnown: true }
-            : token
-    );
+function markKhmerSentencePunctuationKnown(tokens: SegmentToken[]): void {
+    for (let i = 0; i < tokens.length; i++) {
+        const token = tokens[i];
+        if (!token.isKnown && isKhmerSentencePunctuationToken(token.value)) {
+            token.isKnown = true;
+        }
+    }
 }

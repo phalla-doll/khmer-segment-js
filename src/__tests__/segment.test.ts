@@ -727,15 +727,15 @@ describe('segmentWords', () => {
     });
 
     describe('strategy comparison', () => {
-        it('defaults to BiMM when no strategy specified', () => {
+        it('defaults to Viterbi when no strategy specified', () => {
             const dict = createDictionary(['សួស្តី']);
             const defaultResult = segmentWords('សួស្តី', { dictionary: dict });
-            const bimmResult = segmentWords('សួស្តី', {
+            const viterbiResult = segmentWords('សួស្តី', {
                 dictionary: dict,
-                strategy: 'bimm',
+                strategy: 'viterbi',
             });
 
-            expect(defaultResult.tokens).toEqual(bimmResult.tokens);
+            expect(defaultResult.tokens).toEqual(viterbiResult.tokens);
         });
 
         it('keeps Viterbi selectable explicitly', () => {
@@ -1041,6 +1041,61 @@ describe('segmentWords', () => {
                 strategy: 'viterbi',
             });
             expect(result.tokens.map(t => t.value).join('')).toBe(text);
+        });
+
+        it('keeps common compounds intact under default Viterbi probability model', () => {
+            const compounds = [
+                'ភ្នំពេញ',
+                'ប្រជាពលរដ្ឋ',
+                'សុខភាព',
+                'លើស',
+                'ទូទាំង',
+            ];
+            for (const word of compounds) {
+                const result = segmentWords(word, {
+                    dictionary: dict,
+                    strategy: 'viterbi',
+                });
+                expect(result.tokens.map(t => t.value)).toEqual([word]);
+                expect(result.tokens[0].isKnown).toBe(true);
+            }
+        });
+
+        it('preserves original coeng-da/ta spelling when matching via lookup folding', () => {
+            const text = 'មន្ដ្រី';
+            for (const strategy of ['fmm', 'bmm', 'bimm', 'viterbi'] as const) {
+                const result = segmentWords(text, {
+                    dictionary: dict,
+                    strategy,
+                });
+                expect(result.tokens).toHaveLength(1);
+                expect(result.tokens[0]).toMatchObject({
+                    value: text,
+                    isKnown: true,
+                });
+            }
+        });
+
+        it('supports custom plain-object KhmerDictionary across all strategies', () => {
+            const words = new Set(['សួស្តី', 'អ្នក']);
+            const customDict = {
+                has: (w: string) => words.has(w),
+                hasPrefix: (p: string) => [...words].some(w => w.startsWith(p)),
+                hasSuffix: (s: string) => [...words].some(w => w.endsWith(s)),
+                getFrequency: (w: string) => (words.has(w) ? 100 : undefined),
+                size: words.size,
+            };
+            for (const strategy of ['fmm', 'bmm', 'bimm', 'viterbi'] as const) {
+                const result = segmentWords('សួស្តីអ្នក', {
+                    dictionary: customDict,
+                    strategy,
+                });
+                expect(result.tokens.map(t => t.value)).toEqual([
+                    'សួស្តី',
+                    'អ្នក',
+                ]);
+                expect(result.tokens.every(t => t.isKnown)).toBe(true);
+            }
         });
     });
 });

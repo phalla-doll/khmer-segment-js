@@ -8,6 +8,52 @@ import {
     isSign,
 } from '../constants/char-categories';
 
+function isHighSurrogate(cu: number): boolean {
+    return cu >= 0xd800 && cu <= 0xdbff;
+}
+
+function isLowSurrogate(cu: number): boolean {
+    return cu >= 0xdc00 && cu <= 0xdfff;
+}
+
+export function walkClusterEndIndex(text: string, start: number): number {
+    const len = text.length;
+    if (start >= len) return start;
+
+    const cu = text.charCodeAt(start);
+    if (
+        isHighSurrogate(cu) &&
+        start + 1 < len &&
+        isLowSurrogate(text.charCodeAt(start + 1))
+    ) {
+        return start + 2;
+    }
+
+    if (!isClusterBase(cu)) return start + 1;
+
+    let i = start + 1;
+    while (i < len) {
+        const nextCu = text.charCodeAt(i);
+
+        if (isCoeng(nextCu)) {
+            i++;
+            if (i < len && isConsonant(text.charCodeAt(i))) {
+                i++;
+            }
+        } else if (
+            isRobat(nextCu) ||
+            isDependentVowel(nextCu) ||
+            isSign(nextCu)
+        ) {
+            i++;
+        } else {
+            break;
+        }
+    }
+
+    return i;
+}
+
 export function walkClusterEnd(chars: string[], start: number): number {
     if (start >= chars.length) return start;
 
@@ -38,26 +84,14 @@ export function walkClusterEnd(chars: string[], start: number): number {
 export function getClusterCharBoundaries(
     text: string
 ): Array<{ start: number; end: number }> {
-    const chars = [...text];
+    const len = text.length;
     const boundaries: Array<{ start: number; end: number }> = [];
     let i = 0;
-    let offset = 0;
 
-    while (i < chars.length) {
-        const clusterStart = i;
-        const clusterEnd = walkClusterEnd(chars, i);
-        const start = offset;
-
-        while (i < clusterEnd) {
-            offset += chars[i].length;
-            i++;
-        }
-
-        boundaries.push({ start, end: offset });
-
-        if (clusterEnd === clusterStart) {
-            i++;
-        }
+    while (i < len) {
+        const end = walkClusterEndIndex(text, i);
+        boundaries.push({ start: i, end });
+        i = end > i ? end : i + 1;
     }
 
     return boundaries;

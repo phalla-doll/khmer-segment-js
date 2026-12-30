@@ -1,10 +1,20 @@
 import type { KhmerDictionary } from '../types/public';
+import {
+    foldKhmerLookupCodeUnit,
+    type Trie,
+    type TrieNode,
+} from '../dictionary/trie';
 
 export interface BmmToken {
     value: string;
     start: number;
     end: number;
     isKnown: boolean;
+}
+
+interface FastBackwardDictionary extends KhmerDictionary {
+    getReverseTrie?: () => Trie;
+    hasReversedPrefix?: (value: string) => boolean;
 }
 
 /**
@@ -22,11 +32,75 @@ export function bmmSegment(
     dictionary: KhmerDictionary
 ): BmmToken[] {
     const tokens: BmmToken[] = [];
-    const hasSuffixReversedFn = (
-        dictionary as KhmerDictionary & {
-            hasReversedPrefix?: (value: string) => boolean;
+    const fastDict = dictionary as FastBackwardDictionary;
+    const reverseTrie =
+        typeof fastDict.getReverseTrie === 'function'
+            ? fastDict.getReverseTrie()
+            : undefined;
+
+    if (reverseTrie) {
+        const root = reverseTrie.root;
+        let i = clusters.length - 1;
+
+        while (i >= 0) {
+            let node: TrieNode | undefined = root;
+            let bestLen = 0;
+
+            for (let c = i; c >= 0; c--) {
+                const cluster = clusters[c];
+                for (let k = cluster.length - 1; k >= 0; k--) {
+                    const rawCu = cluster.charCodeAt(k);
+                    const prevCu =
+                        k > 0
+                            ? cluster.charCodeAt(k - 1)
+                            : c > 0
+                              ? clusters[c - 1].charCodeAt(
+                                    clusters[c - 1].length - 1
+                                )
+                              : 0;
+                    const cu = foldKhmerLookupCodeUnit(rawCu, prevCu);
+                    node = node.children.get(cu);
+                    if (!node) break;
+                }
+                if (!node) break;
+                if (node.isEndOfWord) {
+                    bestLen = i - c + 1;
+                }
+            }
+
+            if (bestLen > 0) {
+                const startIdx = i - bestLen + 1;
+                const word =
+                    bestLen === 1
+                        ? clusters[i]
+                        : clusters.slice(startIdx, i + 1).join('');
+                tokens.push({ value: word, start: 0, end: 0, isKnown: true });
+                i -= bestLen;
+            } else {
+                tokens.push({
+                    value: clusters[i],
+                    start: 0,
+                    end: 0,
+                    isKnown: false,
+                });
+                i--;
+            }
         }
-    ).hasReversedPrefix?.bind(dictionary);
+
+        tokens.reverse();
+
+        let offset = 0;
+        for (let t = 0; t < tokens.length; t++) {
+            const token = tokens[t];
+            token.start = offset;
+            offset += token.value.length;
+            token.end = offset;
+        }
+
+        return tokens;
+    }
+
+    const hasSuffixReversedFn = fastDict.hasReversedPrefix?.bind(dictionary);
     const hasSuffixFn = dictionary.hasSuffix?.bind(dictionary);
     const reversedClusters =
         hasSuffixReversedFn !== undefined
