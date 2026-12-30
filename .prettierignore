@@ -1,3 +1,4 @@
 dist/
 node_modules/
 playground/node_modules/
+src/dictionary/data/khmer-words-compact.ts

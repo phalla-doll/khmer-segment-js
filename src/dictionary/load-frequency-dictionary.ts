@@ -1,5 +1,5 @@
 import type { DictionaryEntry } from './default-dictionary';
-import dictionaryData from './data/khmer-words.json';
+import { parseDefaultDictionaryData } from './parse-default-data';
 
 export interface FrequencyDictionary {
     words: string[];
@@ -18,7 +18,7 @@ let cached: ReadonlyFrequencyDictionary | null = null;
 function getCachedFrequencyDictionary(): ReadonlyFrequencyDictionary {
     if (!cached) {
         const entries = Object.freeze(
-            (dictionaryData as DictionaryEntry[]).map(entry =>
+            parseDefaultDictionaryData().map(entry =>
                 Object.freeze({
                     word: entry.word,
                     freq: entry.freq,

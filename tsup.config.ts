@@ -1,5 +1,9 @@
 import { defineConfig } from 'tsup';
 
+const utf8EsbuildOptions = (options: { charset?: string }) => {
+    options.charset = 'utf8';
+};
+
 export default defineConfig([
     {
         entry: ['src/index.ts'],
@@ -9,6 +13,7 @@ export default defineConfig([
         clean: false,
         minify: false,
         target: 'es2020',
+        esbuildOptions: utf8EsbuildOptions,
     },
     {
         entry: { 'dictionary/index': 'src/dictionary/index.ts' },
@@ -18,6 +23,7 @@ export default defineConfig([
         minify: false,
         target: 'es2020',
         outDir: 'dist',
+        esbuildOptions: utf8EsbuildOptions,
     },
     {
         entry: { 'react/index': 'src/react/index.ts' },
@@ -27,6 +33,7 @@ export default defineConfig([
         minify: false,
         target: 'es2020',
         outDir: 'dist',
+        esbuildOptions: utf8EsbuildOptions,
     },
     {
         entry: { 'angular/index': 'src/angular/index.ts' },
@@ -36,6 +43,7 @@ export default defineConfig([
         minify: false,
         target: 'es2020',
         outDir: 'dist',
+        esbuildOptions: utf8EsbuildOptions,
     },
     {
         entry: { 'typing/index': 'src/typing/index.ts' },
@@ -45,5 +53,6 @@ export default defineConfig([
         minify: false,
         target: 'es2020',
         outDir: 'dist',
+        esbuildOptions: utf8EsbuildOptions,
     },
 ]);

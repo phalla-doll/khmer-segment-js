@@ -23,6 +23,12 @@ export default tseslint.config(
         },
     },
     {
-        ignores: ['dist/', 'node_modules/', 'playground/', 'benchmark/'],
+        ignores: [
+            'dist/',
+            'node_modules/',
+            'playground/',
+            'benchmark/',
+            'src/dictionary/data/khmer-words-compact.ts',
+        ],
     }
 );
