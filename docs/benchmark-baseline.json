@@ -1,53 +1,53 @@
 {
-    "generatedAt": "2026-12-30T11:48:15.773Z",
+    "generatedAt": "2026-12-30T13:16:14.854Z",
     "dataset": "kh_data_10000",
-    "dictionarySize": 100473,
+    "dictionarySize": 54295,
     "sentences": 87875,
     "effectiveViterbiBoundaryPenalty": 0,
     "results": [
         {
             "strategy": "fmm",
             "boundaryMetrics": {
-                "f1": 0.8770598173936358
+                "f1": 0.8938340882058167
             },
             "tokenMetrics": {
-                "f1": 0.7283783504756114
+                "f1": 0.7718058570956112
             },
-            "exactMatchRate": 0.024546230440967282,
-            "oovBoundaryF1": 0.9063304253900373
+            "exactMatchRate": 0.03780369843527738,
+            "oovBoundaryF1": 0.8994839517635247
         },
         {
             "strategy": "bmm",
             "boundaryMetrics": {
-                "f1": 0.8720392037429762
+                "f1": 0.8914905011548104
             },
             "tokenMetrics": {
-                "f1": 0.7208336718990842
+                "f1": 0.7677937564664492
             },
-            "exactMatchRate": 0.02298719772403983,
-            "oovBoundaryF1": 0.9278433837726191
+            "exactMatchRate": 0.035095305832147934,
+            "oovBoundaryF1": 0.9260769308806555
         },
         {
             "strategy": "bimm",
             "boundaryMetrics": {
-                "f1": 0.8790851877699665
+                "f1": 0.8986308862987811
             },
             "tokenMetrics": {
-                "f1": 0.7310415361683146
+                "f1": 0.7784899674696482
             },
-            "exactMatchRate": 0.02541109530583215,
-            "oovBoundaryF1": 0.9329494434071182
+            "exactMatchRate": 0.03990896159317212,
+            "oovBoundaryF1": 0.9308554875223961
         },
         {
             "strategy": "viterbi",
             "boundaryMetrics": {
-                "f1": 0.9017951126260928
+                "f1": 0.9091240562173137
             },
             "tokenMetrics": {
-                "f1": 0.778001842300856
+                "f1": 0.7971593098741702
             },
-            "exactMatchRate": 0.04015931721194879,
-            "oovBoundaryF1": 0.9444358087010114
+            "exactMatchRate": 0.04850071123755334,
+            "oovBoundaryF1": 0.9392029861821106
         }
     ]
 }

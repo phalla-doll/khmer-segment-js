@@ -22,8 +22,9 @@ tree-shakeable, and easy to embed in browser or server code.
     - Forward Maximum Matching (FMM) over Khmer-aware grapheme clusters
     - Backward Maximum Matching (BMM) over Khmer-aware grapheme clusters
     - Bidirectional Maximum Matching (BiMM) over Khmer-aware grapheme clusters
-4. Group external Latin and numeric tokens into stable spans.
-5. Return `original`, `normalized`, and token metadata.
+4. Group external Latin, numeric, and repeatable punctuation tokens into stable spans without fusing distinct punctuation or paired delimiters (`(`, `)`, `"`, `«`, `,`).
+5. Mark Khmer sentence punctuation (`។`, `៕`, `៖`) and `ៗ` (`U+17D7`, KHMER SIGN LEK TOO) as standalone known tokens.
+6. Return `original`, `normalized`, and token metadata.
 
 ## Normalization
 
@@ -64,11 +65,11 @@ Key design choices:
 
 - a forward UTF-16 code-unit trie stores inline terminal frequencies and supports single-pass node-stepping lookup for FMM and Viterbi
 - a reverse trie is built lazily on first suffix/BMM access
-- lookup-only `្ដ` (`U+17D2 U+178A`) → `្ត` (`U+17D2 U+178F`) homoglyph folding matches spelling variants without mutating output token text
+- lookup-only `្ដ` (`U+17D2 U+178A`) → `្ត` (`U+17D2 U+178F`) and `ឱ` (`U+17B2`) → `ឲ` (`U+17B1`) homoglyph folding matches spelling variants without mutating output token text
 - optional frequency metadata and `totalFrequency` support probability-weighted Viterbi scoring
 - `size` reports unique non-empty dictionary entries
 
-The bundled default dictionary is normalized in `src/dictionary/data/khmer-words.json`, emitted as a compact lazily parsed string module (`src/dictionary/data/khmer-words-compact.ts`), and exposed separately through `khmer-segment/dictionary` so the core package stays small.
+The bundled default dictionary is normalized in `src/dictionary/data/khmer-words.json` (with non-Khmer/punctuated artifacts removed and decomposable low-frequency synthetic compounds pruned), emitted as a compact lazily parsed string module (`src/dictionary/data/khmer-words-compact.ts`), and exposed separately through `khmer-segment/dictionary` so the core package stays small.
 
 ## Segmentation Strategies
 
@@ -95,8 +96,10 @@ heuristics:
 Viterbi finds the lowest-cost segmentation path directly over the normalized
 string using proper negative log-probabilities (`-log(freq / totalFreq)`) for
 known words, unknown-cluster penalties scaled above rare dictionary entries, and
-an optional additive `viterbiBoundaryPenalty` (default `0`). Custom plain-object
-`KhmerDictionary` implementations continue to use the legacy fallback path.
+an optional additive `viterbiBoundaryPenalty` (default `0`). `ៗ` (`U+17D7`) is
+handled as a standalone known separator so it is never merged with adjacent
+unknown spans or punctuation. Custom plain-object `KhmerDictionary`
+implementations continue to use the legacy fallback path.
 
 Viterbi is the default strategy when a dictionary is provided because it leads
 on Boundary F1, Token F1, Exact Match, and OOV Boundary F1 while running faster

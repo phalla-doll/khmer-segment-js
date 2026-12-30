@@ -1,17 +1,17 @@
 # Dictionary Size Report
 
-Date: 2026-12-30T11:57:11.219Z
+Date: 2026-12-30T13:16:19.013Z
 
 Run `npm run build` before this report so `dist/dictionary` exists.
 
 | File                      |     Raw |     Gzip |
 | ------------------------- | ------: | -------: |
-| dist/dictionary/index.js  | 2.75 MB | 560.0 KB |
-| dist/dictionary/index.cjs | 2.75 MB | 560.5 KB |
+| dist/dictionary/index.js  | 1.39 MB | 300.2 KB |
+| dist/dictionary/index.cjs | 1.39 MB | 300.8 KB |
 
 ## Load-Time Probe
 
-- ESM import time: 11.84ms
+- ESM import time: 6.09ms
 
 ## Compression Gate
 

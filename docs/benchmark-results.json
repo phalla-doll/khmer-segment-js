@@ -1,7 +1,7 @@
 {
-    "generatedAt": "2026-12-30T11:48:15.773Z",
+    "generatedAt": "2026-12-30T13:16:14.854Z",
     "dataset": "kh_data_10000",
-    "dictionarySize": 100473,
+    "dictionarySize": 54295,
     "sentences": 87875,
     "effectiveViterbiBoundaryPenalty": 0,
     "defaultStrategy": "viterbi",
@@ -11,70 +11,110 @@
         {
             "strategy": "fmm",
             "boundaryMetrics": {
-                "precision": 0.919377412200617,
-                "recall": 0.8384664362244482,
-                "f1": 0.8770598173936358
+                "precision": 0.8919657182855123,
+                "recall": 0.8957103017764038,
+                "f1": 0.8938340882058167
+            },
+            "normAlignedBoundaryMetrics": {
+                "precision": 0.9015327845586149,
+                "recall": 0.9053153714619788,
+                "f1": 0.9034201186394902
+            },
+            "khmerBoundaryMetrics": {
+                "precision": 0.8871582617033998,
+                "recall": 0.9288224406295722,
+                "f1": 0.907512399004505
             },
             "tokenMetrics": {
-                "precision": 0.7635221562803305,
-                "recall": 0.6963274199030243,
-                "f1": 0.7283783504756114
+                "precision": 0.7701925612203032,
+                "recall": 0.7734259257885028,
+                "f1": 0.7718058570956112
             },
-            "exactMatchRate": 0.024546230440967282,
-            "oovRate": 0.06674452106202249,
-            "oovBoundaryF1": 0.9063304253900373,
-            "elapsedMs": 3062
+            "exactMatchRate": 0.03780369843527738,
+            "oovRate": 0.062218521395625455,
+            "oovBoundaryF1": 0.8994839517635247,
+            "elapsedMs": 3773
         },
         {
             "strategy": "bmm",
             "boundaryMetrics": {
-                "precision": 0.9129526505355554,
-                "recall": 0.8346354951267259,
-                "f1": 0.8720392037429762
+                "precision": 0.8901023818069964,
+                "recall": 0.8928829568239937,
+                "f1": 0.8914905011548104
+            },
+            "normAlignedBoundaryMetrics": {
+                "precision": 0.899659194439133,
+                "recall": 0.9024685350045384,
+                "f1": 0.9010616749784885
+            },
+            "khmerBoundaryMetrics": {
+                "precision": 0.8849252738570642,
+                "recall": 0.9253144915833736,
+                "f1": 0.9046693101110855
             },
             "tokenMetrics": {
-                "precision": 0.7546530116202316,
-                "recall": 0.689915506168955,
-                "f1": 0.7208336718990842
+                "precision": 0.766598242473758,
+                "recall": 0.7689930051040627,
+                "f1": 0.7677937564664492
             },
-            "exactMatchRate": 0.02298719772403983,
-            "oovRate": 0.06417702987155048,
-            "oovBoundaryF1": 0.9278433837726191,
-            "elapsedMs": 2991
+            "exactMatchRate": 0.035095305832147934,
+            "oovRate": 0.05991668957501149,
+            "oovBoundaryF1": 0.9260769308806555,
+            "elapsedMs": 3646
         },
         {
             "strategy": "bimm",
             "boundaryMetrics": {
-                "precision": 0.9226983295728738,
-                "recall": 0.8394088845419182,
-                "f1": 0.8790851877699665
+                "precision": 0.8990085132273498,
+                "recall": 0.898253576480052,
+                "f1": 0.8986308862987811
+            },
+            "normAlignedBoundaryMetrics": {
+                "precision": 0.9086675815440428,
+                "recall": 0.9079027028022099,
+                "f1": 0.90828498114454
+            },
+            "khmerBoundaryMetrics": {
+                "precision": 0.8955128229916365,
+                "recall": 0.9320106204364741,
+                "f1": 0.9133972696948173
             },
             "tokenMetrics": {
-                "precision": 0.7673099418066847,
-                "recall": 0.6980469799354979,
-                "f1": 0.7310415361683146
+                "precision": 0.7788171082121034,
+                "recall": 0.7781631014415749,
+                "f1": 0.7784899674696482
             },
-            "exactMatchRate": 0.02541109530583215,
-            "oovRate": 0.06322564225549264,
-            "oovBoundaryF1": 0.9329494434071182,
-            "elapsedMs": 4256
+            "exactMatchRate": 0.03990896159317212,
+            "oovRate": 0.0588715695757884,
+            "oovBoundaryF1": 0.9308554875223961,
+            "elapsedMs": 4855
         },
         {
             "strategy": "viterbi",
             "boundaryMetrics": {
-                "precision": 0.9162663807299046,
-                "recall": 0.8877738480239011,
-                "f1": 0.9017951126260928
+                "precision": 0.8957329041183264,
+                "recall": 0.9229216788343918,
+                "f1": 0.9091240562173137
+            },
+            "normAlignedBoundaryMetrics": {
+                "precision": 0.9053676785455962,
+                "recall": 0.9328487456312432,
+                "f1": 0.9189027931186419
+            },
+            "khmerBoundaryMetrics": {
+                "precision": 0.8920743138785517,
+                "recall": 0.9629064023728781,
+                "f1": 0.9261380031614523
             },
             "tokenMetrics": {
-                "precision": 0.7904865775667292,
-                "recall": 0.7659053366321498,
-                "f1": 0.778001842300856
+                "precision": 0.7854173682847407,
+                "recall": 0.8092576624016552,
+                "f1": 0.7971593098741702
             },
-            "exactMatchRate": 0.04015931721194879,
-            "oovRate": 0.06131750469115,
-            "oovBoundaryF1": 0.9444358087010114,
-            "elapsedMs": 3710
+            "exactMatchRate": 0.04850071123755334,
+            "oovRate": 0.05585883381929238,
+            "oovBoundaryF1": 0.9392029861821106,
+            "elapsedMs": 4254
         }
     ]
 }

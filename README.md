@@ -167,7 +167,7 @@ You can implement this interface for custom dictionary backends (remote, compres
 
 ### Default Dictionary (`khmer-segment/dictionary`)
 
-A pre-built Khmer dictionary with **100,473 normalized words** sourced from [khmerlbdict](https://github.com/silnrsi/khmerlbdict) (MIT), the Royal Academy of Cambodia's Khmer Dictionary, and [Sovichea's Khmer Segmenter dictionary](https://github.com/Sovichea/khmer_segmenter). Includes frequency data for frequency-aware segmentation.
+A pre-built Khmer dictionary with **54,295 cleaned and pruned normalized words** sourced from [khmerlbdict](https://github.com/silnrsi/khmerlbdict) (MIT), the Royal Academy of Cambodia's Khmer Dictionary, and [Sovichea's Khmer Segmenter dictionary](https://github.com/Sovichea/khmer_segmenter). Includes frequency data for frequency-aware segmentation.
 
 ```ts
 import {
@@ -179,20 +179,20 @@ import { segmentWords } from 'khmer-segment';
 
 const dict = getDefaultDictionary();
 
-console.log(dict.size); // 100473
+console.log(dict.size); // 54295
 console.log(dict.has('កម្ពុជា')); // true
 
 const result = segmentWords('សួស្តីអ្នកទាំងអស់គ្នា', { dictionary: dict });
 
 const freqData = loadFrequencyDictionary();
-console.log(freqData.words.length); // 100473
+console.log(freqData.words.length); // 54295
 console.log(freqData.frequencies.get('ជា')); // 701551
 
 const freqView = getFrequencyDictionaryView();
-console.log(freqView.words.length); // 100473 (cached readonly view)
+console.log(freqView.words.length); // 54295 (cached readonly view)
 ```
 
-This is a **separate import** — the core `khmer-segment` package stays small (~11KB). The dictionary build artifact is roughly ~2.75 MB raw (~560 KB gzipped, ~12ms ESM import with lazy parsing), so only import the dictionary module when you need it.
+This is a **separate import** — the core `khmer-segment` package stays small (~11KB). The dictionary build artifact is roughly ~1.39 MB raw (~300 KB gzipped, ~6ms ESM import with lazy parsing), so only import the dictionary module when you need it.
 
 `loadFrequencyDictionary()` builds its return value from cached dictionary data, but each call returns fresh arrays and a fresh `Map`. You can safely extend or mutate the returned data without affecting later calls.
 
@@ -452,7 +452,7 @@ const result = segmentWords('កខគ Anne 3.14');
 
 ## Dictionary Strategy
 
-The library ships a **separate optional dictionary** via `khmer-segment/dictionary` with 100,473 normalized Khmer words. This keeps the core package small (~11KB).
+The library ships a **separate optional dictionary** via `khmer-segment/dictionary` with 54,295 cleaned and pruned normalized Khmer words. This keeps the core package small (~11KB).
 
 Options:
 
@@ -497,20 +497,20 @@ No framework-specific code in the core. Tree-shakeable with `sideEffects: false`
 
 ## Limitations
 
-- Dictionary-based approaches have an inherent accuracy ceiling compared to statistical/ML methods (e.g. CRF achieves ~99.7% accuracy vs ~86% boundary F1 for dictionary-based matching)
+- Dictionary-based approaches have an inherent accuracy ceiling compared to statistical/ML methods (e.g. CRF achieves ~99.7% accuracy vs ~91% raw / ~92.6% Khmer-only boundary F1 for dictionary-based matching)
 
 ---
 
 ## Benchmark
 
-Measured on the `kh_data_10000` dataset (87,875 sentences from [phylypo/segmentation-crf-khmer](https://github.com/phylypo/segmentation-crf-khmer)) with the default 100,473-word normalized dictionary.
+Measured on the `kh_data_10000` dataset (87,875 sentences from [phylypo/segmentation-crf-khmer](https://github.com/phylypo/segmentation-crf-khmer)) with the default 54,295-word cleaned and pruned normalized dictionary.
 
-| Strategy    | Boundary F1 | Token F1   | Exact Match | OOV Rate | OOV Boundary F1 | Relative Speed  |
-| ----------- | ----------- | ---------- | ----------- | -------- | --------------- | --------------- |
-| **Viterbi** | **0.9018**  | **0.7780** | **4.02%**   | 6.13%    | **0.9444**      | 1.0x (baseline) |
-| BiMM        | 0.8791      | 0.7310     | 2.54%       | 6.32%    | 0.9329          | 1.1x            |
-| FMM         | 0.8771      | 0.7284     | 2.45%       | 6.67%    | 0.9063          | 0.8x            |
-| BMM         | 0.8720      | 0.7208     | 2.30%       | 6.42%    | 0.9278          | 0.8x            |
+| Strategy    | Boundary F1 | Norm Boundary F1 | Khmer Boundary F1 | Token F1   | Exact Match | OOV Rate  | OOV Boundary F1 | Relative Speed  |
+| ----------- | ----------- | ---------------- | ----------------- | ---------- | ----------- | --------- | --------------- | --------------- |
+| **Viterbi** | **0.9091**  | **0.9189**       | **0.9261**        | **0.7972** | **4.85%**   | **5.59%** | **0.9392**      | 1.0x (baseline) |
+| BiMM        | 0.8986      | 0.9083           | 0.9134            | 0.7785     | 3.99%       | 5.89%     | 0.9309          | 1.1x            |
+| FMM         | 0.8938      | 0.9034           | 0.9075            | 0.7718     | 3.78%       | 6.22%     | 0.8995          | 0.9x            |
+| BMM         | 0.8915      | 0.9011           | 0.9047            | 0.7678     | 3.51%       | 5.99%     | 0.9261          | 0.9x            |
 
 **Recommended:** omit `strategy` or use `strategy: 'viterbi'` (the default) for the best Boundary F1, Token F1, Exact Match, and OOV Boundary F1. See [`docs/benchmark-results.md`](https://github.com/phalla-doll/khmer-segment-js/blob/main/docs/benchmark-results.md) for full details and [`docs/benchmark-methodology.md`](https://github.com/phalla-doll/khmer-segment-js/blob/main/docs/benchmark-methodology.md) for methodology.
 
@@ -684,7 +684,7 @@ Features:
 - **[Word Segmentation of Khmer Text Using Conditional Random Fields](https://medium.com/@phylypo/segmentation-of-khmer-text-using-conditional-random-fields-3a2d4d73956a)** — Phylypo Tum (2019). Comprehensive overview of Khmer segmentation approaches from dictionary-based to CRF, achieving 99.7% accuracy with Linear Chain CRF.
 - **[Khmer Word Segmentation Using Conditional Random Fields](https://www.niptict.edu.kh/khmer-word-segmentation-tool/)** — Vichea Chea, Ye Kyaw Thu, et al. (2015). The prior state-of-the-art CRF model for Khmer segmentation (98.5% accuracy, 5-tag system).
 - **[Benchmark dataset and Python notebooks](https://github.com/phylypo/segmentation-crf-khmer)** — 10K+ segmented Khmer news articles useful for evaluating segmentation quality.
-- **[khmerlbdict](https://github.com/silnrsi/khmerlbdict)** — Source of the default dictionary used by this library (MIT license). Merged with Royal Academy of Cambodia's Khmer Dictionary and Sovichea's Khmer Segmenter dictionary (100,473 unique normalized words).
+- **[khmerlbdict](https://github.com/silnrsi/khmerlbdict)** — Source of the default dictionary used by this library (MIT license). Merged with Royal Academy of Cambodia's Khmer Dictionary and Sovichea's Khmer Segmenter dictionary, then normalized, cleaned, and pruned (54,295 unique pure-Khmer words).
 
 ---
 
